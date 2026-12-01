@@ -2,6 +2,8 @@
 
 The extensions and the skipped directories match crapper and mutator, with
 `.cljd` added because dry4clj reads it and `.swift` added for Swift.
+C# (`.cs`) skips build output and generated code, and treats a project named
+`*.Tests`, `*.UnitTests`, `*.Specs`, ... as test code, as crapper does.
 """
 
 import os
@@ -22,6 +24,7 @@ EXTENSIONS = {
     ".rs": "rust",
     ".py": "python",
     ".swift": "swift",
+    ".cs": "csharp",
 }
 
 SKIP_DIRS = {
@@ -67,10 +70,35 @@ _TEST_SUFFIXES = (
 )
 
 
+_CSHARP_GENERATED_DIRS = {"bin", "obj", "Migrations"}
+_CSHARP_GENERATED_SUFFIXES = (".g.cs", ".g.i.cs", ".Designer.cs", ".designer.cs", "AssemblyInfo.cs")
+_CSHARP_TEST_SUFFIXES = ("Tests", "Test", "Specs", "Spec")
+
+
+def _csharp_generated(file_path: Path) -> bool:
+    if file_path.name.endswith(_CSHARP_GENERATED_SUFFIXES):
+        return True
+    return any(part in _CSHARP_GENERATED_DIRS for part in file_path.parts[:-1])
+
+
+def _csharp_test(file_path: Path) -> bool:
+    if file_path.suffix != ".cs":
+        return False
+    if file_path.stem.endswith(_CSHARP_TEST_SUFFIXES):
+        return True
+    return any(
+        token.endswith(_CSHARP_TEST_SUFFIXES)
+        for part in file_path.parts[:-1]
+        for token in part.split(".")
+    )
+
+
 def language_of(path: str | Path) -> str | None:
     file_path = Path(path)
     name = file_path.name
     if name.endswith(".d.ts"):
+        return None
+    if file_path.suffix == ".cs" and _csharp_generated(file_path):
         return None
     return EXTENSIONS.get(file_path.suffix)
 
@@ -81,6 +109,8 @@ def is_test_file(path: str | Path) -> bool:
     if name == "conftest.py" or name.endswith(_TEST_SUFFIXES):
         return True
     if name.startswith("test_") and name.endswith(".py"):
+        return True
+    if _csharp_test(file_path):
         return True
     return any(part in TEST_DIRS for part in file_path.parts)
 

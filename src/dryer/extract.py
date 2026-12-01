@@ -5,6 +5,8 @@ languages compare the functions and methods crapper scores: bodies, not
 signatures alone, and not callbacks nested inside another function. Rust
 functions inside `mod tests` are test code and are skipped. Swift also
 compares computed properties, a closure bound at file scope, and deinit.
+C# compares methods, constructors, finalizers, properties and indexers with a
+body, and operators; a local function or lambda stays inside its member.
 """
 
 from __future__ import annotations
@@ -177,6 +179,35 @@ def _rust_nodes(data: bytes, root) -> list:
     return found
 
 
+_CSHARP_MEMBERS = {
+    "method_declaration",
+    "constructor_declaration",
+    "destructor_declaration",
+    "property_declaration",
+    "indexer_declaration",
+    "operator_declaration",
+    "conversion_operator_declaration",
+}
+_CSHARP_BODIES = ("block", "arrow_expression_clause")
+
+
+def _csharp_has_body(node) -> bool:
+    if _has(node, *_CSHARP_BODIES):
+        return True
+    accessors = child_of_type(node, "accessor_list")
+    if accessors is None:
+        return False
+    return any(_has(accessor, *_CSHARP_BODIES) for accessor in accessors.children)
+
+
+def _csharp_nodes(data: bytes, root) -> list:
+    return [
+        node
+        for node in descendants(root)
+        if node.type in _CSHARP_MEMBERS and _csharp_has_body(node)
+    ]
+
+
 _PICKERS = {
     "java": ("java", _java_nodes),
     "go": ("go", _go_nodes),
@@ -184,6 +215,7 @@ _PICKERS = {
     "typescript": (_grammar, _typescript_nodes),
     "rust": ("rust", _rust_nodes),
     "swift": ("swift", _swift_nodes),
+    "csharp": ("csharp", _csharp_nodes),
 }
 
 

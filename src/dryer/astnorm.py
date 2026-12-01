@@ -68,6 +68,7 @@ _LITERALS = {
     "multi_line_string_literal",
     "nil_literal",
     "real_literal",
+    "verbatim_string_literal",
 }
 
 _OPERATORS = {
@@ -112,6 +113,7 @@ _OPERATORS = {
     "or",
     "not",
     "??",
+    "??=",
     "?.",
     "=",
     ":=",
@@ -127,6 +129,7 @@ _CALLS = {
     "method_invocation",
     "object_creation_expression",
     "new_expression",
+    "invocation_expression",
 }
 
 _ATTRIBUTES = {
@@ -136,6 +139,7 @@ _ATTRIBUTES = {
     "field_access",
     "field_expression",
     "navigation_expression",
+    "member_access_expression",
 }
 
 # The spelling is the structure: Swift spells >= as custom_operator, and an
@@ -147,10 +151,14 @@ _INTERPOLATED = {"interpolation", "interpolated_expression"}
 _SCOPED = {
     "scoped_identifier",
     "scoped_type_identifier",
+    "qualified_name",
 }
 
+# A generic name keeps its spelling in a callee path: `List<T>`, C#'s `Cast<int>`.
+_GENERIC = {"generic_type", "generic_name"}
+
 _ARG_LISTS = {"argument_list", "arguments", "call_suffix"}
-_TYPE_ARGS = {"type_arguments", "type_parameters"}
+_TYPE_ARGS = {"type_arguments", "type_parameters", "type_argument_list"}
 
 _DATA: bytes = b""
 
@@ -282,7 +290,7 @@ def _path_jobs(node):
     for child in node.named_children:
         if child.type in _IDENTIFIERS:
             continue
-        if child.type in _SCOPED or child.type == "generic_type":
+        if child.type in _SCOPED or child.type in _GENERIC:
             jobs.append((child, "path", False))
         else:
             jobs.append((child, "norm", False))
@@ -292,7 +300,7 @@ def _path_jobs(node):
 def _callee_jobs(node):
     if node.type in _ATTRIBUTES:
         return _attr_jobs(node, True)
-    if node.type in _SCOPED or node.type == "generic_type":
+    if node.type in _SCOPED or node.type in _GENERIC:
         return _path_jobs(node)
     return [(node, "norm", True)]
 
@@ -367,7 +375,7 @@ def _assemble_path(node, cache):
     for child in node.named_children:
         if child.type in _IDENTIFIERS:
             parts.append([K("symbol"), _text(child)])
-        elif child.type in _SCOPED or child.type == "generic_type":
+        elif child.type in _SCOPED or child.type in _GENERIC:
             parts.append(cache[(id(child), "path", False)])
         else:
             norm = cache[(id(child), "norm", False)]
@@ -379,7 +387,7 @@ def _assemble_path(node, cache):
 def _callee_value(node, cache):
     if node.type in _ATTRIBUTES:
         return _assemble_attr(node, True, cache)
-    if node.type in _SCOPED or node.type == "generic_type":
+    if node.type in _SCOPED or node.type in _GENERIC:
         return _assemble_path(node, cache)
     return cache[(id(node), "norm", True)]
 
